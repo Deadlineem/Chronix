@@ -32,10 +32,10 @@ namespace big
 			}
 
 			float default_w = 1200.f * g.window.gui_scale;
-			float default_h = 120.f + 6.f + std::max(nav_height, 600.f) + 16.f;
+			float default_h = 120.f + 6.f + std::max(nav_height, 800.f) + 16.f;
 
 			panel_size = ImVec2(default_w, default_h);
-			panel_min  = ImVec2(1200.f, 820.f);
+			panel_min  = ImVec2(1200.f, 900.f);
 			panel_pos  = ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
 		}
 

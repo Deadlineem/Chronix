@@ -96,6 +96,15 @@ namespace big
 				}
 			}
 
+			if (!io.Fonts->Build())
+			{
+				LOG(FATAL) << "Font atlas build FAILED — atlas too large. "
+				           << "Tex size: " << io.Fonts->TexWidth << "x" << io.Fonts->TexHeight;
+				m_update_lock.unlock();
+				return;
+			}
+			LOG(INFO) << "Font atlas built: " << io.Fonts->TexWidth << "x" << io.Fonts->TexHeight << " (" << io.Fonts->TexPixelsAlpha8 << ")";
+
 			io.Fonts->Build();
 		}
 

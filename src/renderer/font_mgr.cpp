@@ -1,6 +1,6 @@
 #include "font_mgr.hpp"
 
-#include "services/gui/"
+#include "services/gui/FontAwesome7.h"
 #include "fonts/fonts.hpp"
 #include "pointers.hpp"
 #include "renderer.hpp"

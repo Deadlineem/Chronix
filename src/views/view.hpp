@@ -23,6 +23,11 @@ namespace big
 		inline static ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav;
 
 	public:
+		// --- Single-panel window state ---
+		inline static ImVec2 panel_pos  = ImVec2(-1, -1);
+		inline static ImVec2 panel_size = ImVec2(1200.f, 920.f); // Widened to 800
+		inline static ImVec2 panel_min  = ImVec2(950.f, 640.f); // Widened min constraint
+
 		static void active_view();
 		static void esp_settings();
 		static void game_settings();

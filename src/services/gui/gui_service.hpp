@@ -73,6 +73,7 @@ namespace big
 		std::function<void()> func = nullptr;
 		std::map<tabs, navigation_struct> sub_nav{};
 		rage::joaat_t hash = rage::joaat(name);
+		const char* icon   = nullptr;
 	};
 
 // Used for constructing translation key for tabs

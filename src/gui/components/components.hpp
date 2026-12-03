@@ -16,7 +16,7 @@ namespace big
 		static void custom_text(const std::string_view, ImFont*);
 
 	public:
-		static bool nav_button(const std::string_view);
+		static bool nav_button(const std::string_view text, const char* icon = nullptr, bool active = false);
 		static bool header_button(const std::string_view text, float xPos = 0.0f, float yPos = 0.0f, const std::string tooltip = "", float width = -1.f, float height = -1.f);
 		static void icon(const std::string_view);
 		static void small_text(const std::string_view);

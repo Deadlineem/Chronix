@@ -1,27 +1,29 @@
 #include "services/gui/gui_service.hpp"
 #include "views/view.hpp"
 
+#include <imgui.h>
+
 namespace big
 {
 	void view::navigation()
 	{
-		ImGui::SetNextWindowPos({10.f, 140.f * g.window.gui_scale}, ImGuiCond_Always);
-		ImGui::SetNextWindowSize({315.f * g.window.gui_scale, 0.f}, ImGuiCond_Always);
+		// No Begin/End here! This draws directly into the ##sidebar_col child.
+		// We add a small padding so it doesn't touch the edges.
+		ImGui::Dummy(ImVec2(0, 4));
+		ImGui::Indent(4.f);
 
-		if (ImGui::Begin("navigation", 0, window_flags))
+		g_gui_service->reset_nav_size();
+		for (std::pair<tabs, navigation_struct> nav_item : g_gui_service->get_navigation())
 		{
-			g_gui_service->reset_nav_size();
-			for (std::pair<tabs, navigation_struct> nav_item : g_gui_service->get_navigation())
+			switch (nav_item.first)
 			{
-				switch (nav_item.first)
-				{
-				case tabs::PLAYER:
-				case tabs::DEBUG: continue;
-				default: components::nav_item(nav_item, 0);
-				}
-				ImGui::Separator();
+			case tabs::PLAYER:
+			case tabs::DEBUG: continue;
+			default: components::nav_item(nav_item, 0);
 			}
+			ImGui::Separator();
 		}
-		ImGui::End();
+
+		ImGui::Unindent(4.f);
 	}
 }

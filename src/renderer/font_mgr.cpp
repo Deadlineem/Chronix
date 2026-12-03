@@ -1,5 +1,6 @@
 #include "font_mgr.hpp"
 
+#include "services/gui/FontAwesome7.h"
 #include "fonts/fonts.hpp"
 #include "pointers.hpp"
 #include "renderer.hpp"
@@ -76,6 +77,22 @@ namespace big
 					io.Fonts->AddFontFromFileTTF(font_file.get_path().string().c_str(), size, &fnt_cfg, glyph_range);
 				}
 			}
+
+			// Merge the full FontAwesome 6 range into this font size so nav icons
+			// (and any inline ICON_FA_* usage) render at the same size as label text.
+			{
+				ImFontConfig icons_cfg{};
+				icons_cfg.MergeMode        = true;
+				icons_cfg.PixelSnapH       = true;
+				icons_cfg.GlyphMinAdvanceX = size; // monospaced icon column
+				icons_cfg.GlyphOffset.y    = 1.0f;
+				strcpy(icons_cfg.Name, "FA6");
+
+				static const ImWchar fa_ranges[] = {ICON_MIN_FA, ICON_MAX_FA, 0};
+
+				io.Fonts->AddFontFromMemoryTTF(const_cast<uint8_t*>(font_icons), sizeof(font_icons), size, &icons_cfg, fa_ranges);
+			}
+
 			io.Fonts->Build();
 		}
 
@@ -98,7 +115,9 @@ namespace big
 
 		const auto& fonts = m_fonts.find(type);
 		if (fonts == m_fonts.end())
+		{
 			return {};
+		}
 		for (const auto& font : fonts->second)
 		{
 			auto font_file = file(fonts_folder / font);

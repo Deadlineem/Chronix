@@ -1,10 +1,40 @@
 #include "gui_service.hpp"
+#include "FontAwesome7.h"
 
 namespace big
 {
 	gui_service::gui_service()
 	{
 		g_gui_service = this;
+
+		if (auto it = nav.find(tabs::SELF); it != nav.end())
+		{
+			it->second.icon = ICON_FA_USER;
+		}
+		if (auto it = nav.find(tabs::VEHICLE); it != nav.end())
+		{
+			it->second.icon = ICON_FA_CAR;
+		}
+		if (auto it = nav.find(tabs::TELEPORT); it != nav.end())
+		{
+			it->second.icon = ICON_FA_LOCATION_DOT;
+		}
+		if (auto it = nav.find(tabs::NETWORK); it != nav.end())
+		{
+			it->second.icon = ICON_FA_TOWER_BROADCAST;
+		}
+		if (auto it = nav.find(tabs::WORLD); it != nav.end())
+		{
+			it->second.icon = ICON_FA_GLOBE;
+		}
+		if (auto it = nav.find(tabs::SETTINGS); it != nav.end())
+		{
+			it->second.icon = ICON_FA_GEAR;
+		}
+		if (auto it = nav.find(tabs::PLAYER); it != nav.end())
+		{
+			it->second.icon = ICON_FA_USERS;
+		}
 	}
 
 	gui_service::~gui_service()

@@ -1,6 +1,6 @@
 #include "font_mgr.hpp"
 
-#include "services/gui/FontAwesome7.h"
+#include "services/gui/"
 #include "fonts/fonts.hpp"
 #include "pointers.hpp"
 #include "renderer.hpp"
@@ -78,19 +78,22 @@ namespace big
 				}
 			}
 
-			// Merge the full FontAwesome 6 range into this font size so nav icons
-			// (and any inline ICON_FA_* usage) render at the same size as label text.
 			{
 				ImFontConfig icons_cfg{};
 				icons_cfg.MergeMode        = true;
 				icons_cfg.PixelSnapH       = true;
-				icons_cfg.GlyphMinAdvanceX = size; // monospaced icon column
+				icons_cfg.GlyphMinAdvanceX = size;
 				icons_cfg.GlyphOffset.y    = 1.0f;
-				strcpy(icons_cfg.Name, "FA6");
+				strcpy(icons_cfg.Name, "FA7");
 
-				static const ImWchar fa_ranges[] = {ICON_MIN_FA, ICON_MAX_FA, 0};
+				static const ImWchar fa_ranges[] = {ICON_MIN_FA, (ImWchar)0xffff, 0};
 
-				io.Fonts->AddFontFromMemoryTTF(const_cast<uint8_t*>(font_icons), sizeof(font_icons), size, &icons_cfg, fa_ranges);
+				ImFont* fa7 = io.Fonts->AddFontFromMemoryTTF(const_cast<uint8_t*>(font_fa7), sizeof(font_fa7), size, &icons_cfg, fa_ranges);
+
+				if (!fa7)
+				{
+					LOG(FATAL) << "FA7 merge failed — font_fa7 is not a valid TTF";
+				}
 			}
 
 			io.Fonts->Build();

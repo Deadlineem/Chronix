@@ -2,6 +2,7 @@
 
 extern const unsigned char font_storopia[89888];
 extern const unsigned char font_icons[7880];
+extern const unsigned char font_fa7[287696];
 
 constexpr auto FONT_ICON_FRIEND    = "A";
 constexpr auto FONT_ICON_NOTFRIEND = "B";

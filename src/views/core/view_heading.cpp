@@ -1,21 +1,28 @@
 #include "lua/lua_manager.hpp"
-#include "views/view.hpp"
 #include "renderer/renderer.hpp"
+#include "views/view.hpp"
+
 #include <comdef.h>
+#include <curl/curl.h>
 #include <d3d11.h>
 #include <filesystem>
 #include <imgui.h>
 #include <iostream>
 #include <string>
-#include <curl/curl.h>  // Make sure you have libcurl installed for URL loading
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+
+#include <chrono>
+#include <fstream>
 #include <random>
+#include <thread>
 
 namespace big
 {
 	ID3D11Device* g_device = nullptr;
+
+	// --- HELPER FUNCTIONS ---
 
 	size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp)
 	{
@@ -23,33 +30,113 @@ namespace big
 		return size * nmemb;
 	}
 
-	ID3D11ShaderResourceView* LoadTextureFromURL(const std::string& imageUrl, ID3D11Device* device)
+	// Base string write callback for downloading HTML/text (for the directory index)
+	size_t WriteStringCallback(void* contents, size_t size, size_t nmemb, void* userp)
 	{
-		std::vector<unsigned char> buffer;
+		((std::string*)userp)->append((char*)contents, size * nmemb);
+		return size * nmemb;
+	}
+
+	std::filesystem::path GetHeaderImagePath(const std::string& filename)
+	{
+		const char* appdata = std::getenv("APPDATA");
+		std::filesystem::path path = (appdata ? std::filesystem::path(appdata) : std::filesystem::current_path()) / "Chronix" / "images" / "header";
+		std::filesystem::create_directories(path);
+		return path / filename;
+	}
+
+	// Downloads a file from URL into memory. Returns true if successful.
+	bool DownloadToMemory(const std::string& url, std::vector<unsigned char>& out_buffer)
+	{
 		CURL* curl = curl_easy_init();
-		if (curl)
+		if (!curl)
 		{
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-			curl_easy_setopt(curl, CURLOPT_URL, imageUrl.c_str());
-			curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-			curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
-			CURLcode res = curl_easy_perform(curl);
-			if (res != CURLE_OK)
-			{
-				//LOG(FATAL) << "Failed to download image: " << curl_easy_strerror(res);
-				curl_easy_cleanup(curl);
-				return nullptr;
-			}
-			curl_easy_cleanup(curl);
+			return false;
 		}
 
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+		curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+		curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out_buffer);
+		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+		curl_easy_setopt(curl, CURLOPT_USERAGENT, "Chronix/1.0");
+		curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+
+		CURLcode res   = curl_easy_perform(curl);
+		long http_code = 0;
+		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+		curl_easy_cleanup(curl);
+
+		return (res == CURLE_OK && http_code == 200 && !out_buffer.empty());
+	}
+
+	// Background worker to fetch the directory index and download all headers
+	void SyncHeaderImagesFromServer()
+	{
+		std::string index_html;
+		CURL* curl = curl_easy_init();
+		if (!curl)
+		{
+			return;
+		}
+
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+		curl_easy_setopt(curl, CURLOPT_URL, "https://kaos.bot.nu/images/header/");
+		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteStringCallback);
+		curl_easy_setopt(curl, CURLOPT_WRITEDATA, &index_html);
+		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+		curl_easy_setopt(curl, CURLOPT_USERAGENT, "Chronix/1.0");
+		curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+
+		CURLcode res = curl_easy_perform(curl);
+		curl_easy_cleanup(curl);
+
+		if (res != CURLE_OK || index_html.empty())
+		{
+			return;
+		}
+
+		// Parse the HTML directory listing for "headerX.png"
+		size_t pos = 0;
+		while ((pos = index_html.find("header", pos)) != std::string::npos)
+		{
+			size_t end_pos = index_html.find(".png", pos);
+			if (end_pos != std::string::npos && end_pos - pos < 20) // Prevent out-of-bounds reads
+			{
+				std::string filename = index_html.substr(pos, (end_pos + 4) - pos);
+
+				// Verify it's just the filename (e.g., "header1.png") and not a random HTML string
+				if (filename.find(' ') == std::string::npos && filename.find('<') == std::string::npos)
+				{
+					std::filesystem::path local_path = GetHeaderImagePath(filename);
+
+					// If the file doesn't exist locally, download it and save it
+					if (!std::filesystem::exists(local_path))
+					{
+						std::vector<unsigned char> buffer;
+						if (DownloadToMemory("https://kaos.bot.nu/images/header/" + filename, buffer))
+						{
+							std::ofstream outfile(local_path, std::ios::binary);
+							outfile.write(reinterpret_cast<const char*>(buffer.data()), buffer.size());
+							outfile.close();
+						}
+					}
+				}
+			}
+			pos += 6; // Move past "header"
+		}
+	}
+
+	// Loads an image from memory into a DirectX texture
+	ID3D11ShaderResourceView* CreateTextureFromMemory(const std::vector<unsigned char>& buffer, ID3D11Device* device)
+	{
 		int width, height, channels;
-		unsigned char* image_data = stbi_load_from_memory(buffer.data(), buffer.size(), &width, &height, &channels, 4);
+		unsigned char* image_data = stbi_load_from_memory(buffer.data(), (int)buffer.size(), &width, &height, &channels, 4);
 
 		if (!image_data)
 		{
-			//LOG(FATAL) << "Failed to load image from memory.";
 			return nullptr;
 		}
 
@@ -72,7 +159,6 @@ namespace big
 
 		if (FAILED(hr))
 		{
-			LOG(FATAL) << "Failed to create texture: " << hr << std::endl;
 			stbi_image_free(image_data);
 			return nullptr;
 		}
@@ -85,52 +171,95 @@ namespace big
 
 		hr = device->CreateShaderResourceView(texture, &srvDesc, &textureView);
 		texture->Release();
-
 		stbi_image_free(image_data);
 
 		if (FAILED(hr))
 		{
-			LOG(FATAL) << "Failed to create shader resource view: " << hr << std::endl;
 			return nullptr;
 		}
 
 		return textureView;
 	}
 
+	// The main image loader: Checks local disk first, then falls back to downloading
+	ID3D11ShaderResourceView* LoadHeaderImage(const std::string& filename, ID3D11Device* device)
+	{
+		std::filesystem::path local_path = GetHeaderImagePath(filename);
+		std::vector<unsigned char> buffer;
+
+		// 1. Try loading from disk
+		if (std::filesystem::exists(local_path))
+		{
+			std::ifstream file(local_path, std::ios::binary | std::ios::ate);
+			if (file.is_open())
+			{
+				std::streamsize size = file.tellg();
+				file.seekg(0, std::ios::beg);
+				buffer.resize(size);
+				if (file.read(reinterpret_cast<char*>(buffer.data()), size))
+				{
+					return CreateTextureFromMemory(buffer, device);
+				}
+			}
+		}
+
+		// 2. If not on disk, fetch from server and save it locally
+		buffer.clear();
+		if (DownloadToMemory("https://kaos.bot.nu/images/header/" + filename, buffer))
+		{
+			// Save to disk for next time (or for user modification)
+			std::ofstream outfile(local_path, std::ios::binary);
+			outfile.write(reinterpret_cast<const char*>(buffer.data()), buffer.size());
+			outfile.close();
+
+			return CreateTextureFromMemory(buffer, device);
+		}
+
+		return nullptr;
+	}
+
+	// --- MAIN VIEW ---
 	void view::heading()
 	{
-		CURL* curl                                     = curl_easy_init();
 		static bool headerTextureLoaded                = false;
 		static ID3D11ShaderResourceView* headerTexture = nullptr;
-		static int loadAttempts                        = 0; // Track the number of attempts
-		const int maxAttempts                          = 3; // Maximum allowed attempts
-		static bool errorLogged                        = false;
+		static bool syncTriggered                      = false;
 
-		std::string headerImageUrl = "https://kaos.bot.nu/images/header/" + g.window.selected_header_image;
+		// Retry timer setup (2 seconds)
+		static auto last_attempt = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+		auto now                 = std::chrono::steady_clock::now();
 
-		if ((!headerTextureLoaded || g.window.selected_header_image_changed) && loadAttempts < maxAttempts)
+		bool need_load = !headerTextureLoaded || g.window.selected_header_image_changed;
+		bool can_retry = std::chrono::duration_cast<std::chrono::seconds>(now - last_attempt).count() >= 2;
+
+		// 1. Trigger the background sync exactly once after the menu successfully loads
+		if (headerTextureLoaded && !syncTriggered)
 		{
+			syncTriggered = true;
+			std::thread(SyncHeaderImagesFromServer).detach();
+		}
+
+		// 2. Load the currently selected header
+		if (g_device && need_load && can_retry)
+		{
+			last_attempt = now;
+
 			if (headerTexture)
 			{
 				headerTexture->Release();
 				headerTexture = nullptr;
 			}
 
-			headerTexture = LoadTextureFromURL(headerImageUrl, g_device);
+			headerTexture = LoadHeaderImage(g.window.selected_header_image, g_device);
 
 			if (headerTexture)
 			{
 				headerTextureLoaded                    = true;
 				g.window.selected_header_image_changed = false;
-				loadAttempts                           = 0; // Reset attempts on successful load
-			}
-			else
-			{
-				++loadAttempts; // Increment attempts on failure
-				LOG(WARNING) << "Failed to load header texture. Attempt " << loadAttempts << " of " << maxAttempts << ".\n";
 			}
 		}
 
+		// 3. Render the UI
 		if (headerTexture)
 		{
 			ImGui::SetNextWindowSize({315.f * g.window.gui_scale, 120.f * g.window.gui_scale});
@@ -177,12 +306,7 @@ namespace big
 		}
 		else
 		{
-			// Fallback content if texture loading fails
-			if (loadAttempts >= maxAttempts && !errorLogged)
-			{
-				LOG(FATAL) << "Maximum attempts reached. Header texture could not be loaded.\n";
-				errorLogged = true; // Ensure the error is only logged once
-			}
+			// Fallback content while loading, or if it fails completely
 			ImGui::SetNextWindowSize({315.f * g.window.gui_scale, 80.f * g.window.gui_scale});
 			ImGui::SetNextWindowPos({10.f, 10.f});
 			if (ImGui::Begin("menu_heading", nullptr, window_flags | ImGuiWindowFlags_NoScrollbar))

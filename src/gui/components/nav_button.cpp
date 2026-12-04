@@ -91,14 +91,22 @@ namespace big
 
 		ImDrawList* dl = ImGui::GetWindowDrawList();
 
-		const ImU32 colActiveBg   = IM_COL32(45, 27, 62, 255);
-		const ImU32 colHoverBg    = IM_COL32(255, 255, 255, 12);
+		const ImU32 bgColor     = big::g.window.background_color;
+		const ImVec4 bgColorVec = ImGui::ColorConvertU32ToFloat4(bgColor);
+		const ImU32 buttonColor     = big::g.window.button_color;
+		const ImVec4 buttonColorVec = ImGui::ColorConvertU32ToFloat4(buttonColor);
+		const ImU32 textColor     = big::g.window.text_color;
+		const ImVec4 textColorVec = ImGui::ColorConvertU32ToFloat4(textColor);
+
+		const ImU32 colActiveBg = buttonColor;
+		const ImU32 colHoverBg =
+		    ImGui::ColorConvertFloat4ToU32(ImVec4(buttonColorVec.x, buttonColorVec.y, buttonColorVec.z, 0.12f));
 		const ImU32 colNormalBg   = IM_COL32(0, 0, 0, 0);
-		const ImU32 colAccent     = IM_COL32(140, 82, 200, 255);
-		const ImU32 colActiveText = IM_COL32(255, 255, 255, 255);
-		const ImU32 colNormalText = IM_COL32(170, 170, 180, 255);
-		const ImU32 colIconNormal = IM_COL32(160, 160, 170, 255);
-		const ImU32 colIconActive = IM_COL32(200, 160, 255, 255);
+		const ImU32 colAccent     = textColor;
+		const ImU32 colActiveText = textColor;
+		const ImU32 colNormalText =	textColor;
+		const ImU32 colIconNormal = textColor;
+		const ImU32 colIconActive = textColor;
 
 		const float rounding = 6.0f * scale;
 

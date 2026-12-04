@@ -145,7 +145,7 @@ namespace big
 		static std::vector<ThemeColors> theme_colors = {
 		    // Purple theme (default for header1.png)
 		    {3717464384, 4294967295, 2936061451, 2936012800}, // Purple: Default Purple/Green
-		    {3712889114, 4294967295, 2939960380, 4278190080}, // Grey: monochrome
+		    {4282203453, 4294967295, 2939960380, 2944302718}, // Grey: monochrome
 		    {3707780114, 4294967295, 2936013055, 4279526240}, // Rasta: Dark Green/Red/Yellow
 		    {3707764844, 4294967295, 2936061694, 4278190080}, // Red: Red/Orange/Black
 		    {3723006720, 4294967295, 2936061694, 4278190080}, // Blue: Blue/Gold

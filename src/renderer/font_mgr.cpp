@@ -80,6 +80,7 @@ namespace big
 
 			{
 				ImFontConfig icons_cfg{};
+				icons_cfg.FontDataOwnedByAtlas = false;
 				icons_cfg.MergeMode        = true;
 				icons_cfg.PixelSnapH       = true;
 				icons_cfg.GlyphMinAdvanceX = size;
@@ -104,8 +105,6 @@ namespace big
 				return;
 			}
 			LOG(INFO) << "Font atlas built: " << io.Fonts->TexWidth << "x" << io.Fonts->TexHeight << " (" << io.Fonts->TexPixelsAlpha8 << ")";
-
-			io.Fonts->Build();
 		}
 
 		// icons blueh

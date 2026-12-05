@@ -39,6 +39,8 @@
 
 namespace big
 {
+	void heading_shutdown();
+
 	std::string ReadRegistryKeySZ(HKEY hKeyParent, std::string subkey, std::string valueName)
 	{
 		HKEY hKey;
@@ -274,14 +276,13 @@ BOOL APIENTRY DllMain(HMODULE hmod, DWORD reason, PVOID)
 			    lua_manager_instance.reset();
 			    LOG(INFO) << "Lua manager uninitialized.";
 
-			    g_hooking->disable();
+			    g_hooking->disable(); // now includes the 1s grace period
 			    LOG(INFO) << "Hooking disabled.";
 
 			    native_hooks_instance.reset();
 			    LOG(INFO) << "Dynamic native hooker uninitialized.";
+			    std::this_thread::sleep_for(500ms); // NEW: let in-flight native handlers finish
 
-			    // Make sure that all threads created don't have any blocking loops
-			    // otherwise make sure that they have stopped executing
 			    thread_pool_instance->destroy();
 			    LOG(INFO) << "Destroyed thread pool.";
 
@@ -317,6 +318,8 @@ BOOL APIENTRY DllMain(HMODULE hmod, DWORD reason, PVOID)
 			    LOG(INFO) << "Context Service reset.";
 			    xml_vehicles_service_instance.reset();
 			    LOG(INFO) << "Xml Vehicles Service reset.";
+			    xml_maps_service_instance.reset(); // NEW: was never reset
+			    LOG(INFO) << "Xml Maps Service reset.";
 			    script_function_hook_service_instance.reset();
 			    LOG(INFO) << "Script Function Hook Service reset.";
 			    LOG(INFO) << "Services uninitialized.";
@@ -326,6 +329,12 @@ BOOL APIENTRY DllMain(HMODULE hmod, DWORD reason, PVOID)
 
 			    fiber_pool_instance.reset();
 			    LOG(INFO) << "Fiber pool uninitialized.";
+
+			    gui_instance.reset(); // NEW: was never reset
+			    LOG(INFO) << "Gui uninitialized.";
+
+			    heading_shutdown(); // NEW: joins the worker, frees the header texture
+			    LOG(INFO) << "Header resources released.";
 
 			    g_renderer.destroy();
 			    LOG(INFO) << "Renderer uninitialized.";

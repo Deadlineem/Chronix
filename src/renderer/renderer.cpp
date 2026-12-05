@@ -55,9 +55,23 @@ namespace big
 
 	void renderer::destroy()
 	{
-		ImGui_ImplWin32_Shutdown();
 		ImGui_ImplDX11_Shutdown();
+		ImGui_ImplWin32_Shutdown();
 		ImGui::DestroyContext();
+
+		// balance the refs taken in init()
+		if (m_d3d_device_context)
+		{
+			m_d3d_device_context->Release();
+			m_d3d_device_context = nullptr;
+		}
+		if (m_d3d_device)
+		{
+			m_d3d_device->Release();
+			m_d3d_device = nullptr;
+		}
+		m_dxgi_swapchain = nullptr;
+		g_device         = nullptr;
 	}
 
 	bool renderer::add_dx_callback(dx_callback callback, uint32_t priority)

@@ -208,6 +208,10 @@ namespace big
 
 		MH_ApplyQueued();
 
+		// Let any thread that is still inside a detour (or the WndProc hook) finish
+		// before the trampolines are freed below.
+		std::this_thread::sleep_for(1000ms);
+
 		m_detour_hook_helpers.clear();
 	}
 

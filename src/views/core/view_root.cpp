@@ -78,7 +78,6 @@ namespace big
 
 			// Content
 			ImGui::BeginChild("##content_col", ImVec2(0, remaining_h - 6.f), true);
-			view::players();
 			view::active_view();
 			ImGui::EndChild();
 
@@ -86,7 +85,7 @@ namespace big
 		}
 		ImGui::End();
 		ImGui::PopStyleVar(2);
-
+		view::players();
 		debug::main();
 
 		if (g_lua_manager)
